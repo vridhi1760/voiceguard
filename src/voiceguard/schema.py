@@ -59,3 +59,22 @@ class Call(BaseModel):
     @property
     def violated(self) -> set[PolicyId]:
         return {label.policy for label in self.labels}
+
+
+class Finding(BaseModel):
+    """One detected violation, with the evidence a human reviewer needs."""
+
+    policy: PolicyId
+    turn: int | None = None
+    confidence: float = Field(ge=0.0, le=1.0)
+    detector: Literal["rules", "classifier", "llm"]
+    evidence: str
+
+
+class Verdict(BaseModel):
+    """Exactly one per audited call."""
+
+    call_id: str
+    status: Literal["pass", "violation", "needs_review", "error"]
+    findings: list[Finding] = Field(default_factory=list)
+    error: str | None = None

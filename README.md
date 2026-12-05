@@ -2,7 +2,7 @@
 
 Yubi Engineering Campus Challenge, Problem 4.
 
-> Work in progress. Phase 1 (skeleton + synthetic data generator) is complete.
+> Work in progress. Done: synthetic data generator (Phase 1), rule engine for P1/P2/P3/P7 (Phase 2).
 
 ## Run (one command)
 
@@ -53,6 +53,9 @@ src/voiceguard/
   ids.py           Aadhaar (Verhoeff), card (Luhn), PAN helpers
   io.py            JSONL read/write
   cli.py           `python -m voiceguard ...`
+  normalize.py     ASR-robust normalisation + fuzzy keyword matching
+  rules/checks.py  deterministic checks: P1 hours, P2 disclosure, P3 identifiers, P7 verification order
+  evaluate.py      call-level precision/recall per policy + turn localisation
   generator/       seeded synthetic transcript generator
-tests/unit/        generator guarantees
+tests/unit/        generator guarantees + hand-written rule edge cases (boundaries, ASR noise, false-positive traps)
 ```

@@ -20,6 +20,7 @@ test:
 
 local-run: data test
 	@for s in train val test samples; do $(PY) -m voiceguard stats data/generated/$$s.jsonl; done
+	$(PY) -m voiceguard eval-rules data/generated/test.jsonl
 
 clean:
 	rm -rf data/generated .pytest_cache

@@ -6,8 +6,10 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
+from voiceguard.evaluate import format_table, score
 from voiceguard.generator import generate
 from voiceguard.io import read_calls, write_calls
+from voiceguard.rules import RULE_POLICIES, run_rules
 
 # Fixed dataset recipe: identical output on every machine.
 DATASETS = {
@@ -37,6 +39,15 @@ def cmd_stats(args: argparse.Namespace) -> None:
     print("  policies ", dict(sorted(policies.items())))
 
 
+def cmd_eval_rules(args: argparse.Namespace) -> None:
+    calls = list(read_calls(args.path))
+    scores = score(((c, run_rules(c)) for c in calls), sorted(RULE_POLICIES, key=lambda p: p.value))
+    print(format_table(scores, f"Rule engine on {args.path} ({len(calls)} calls)"))
+    for p, s in scores.items():
+        if s.fn_examples or s.fp_examples:
+            print(f"  {p.value} missed={s.fn_examples} false_alarms={s.fp_examples}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="voiceguard")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -48,6 +59,10 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("stats", help="summarise a JSONL dataset")
     s.add_argument("path")
     s.set_defaults(func=cmd_stats)
+
+    e = sub.add_parser("eval-rules", help="score the rule engine against labels")
+    e.add_argument("path")
+    e.set_defaults(func=cmd_eval_rules)
 
     args = parser.parse_args(argv)
     args.func(args)

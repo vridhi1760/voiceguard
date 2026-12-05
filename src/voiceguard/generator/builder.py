@@ -13,13 +13,13 @@ from voiceguard import ids
 from voiceguard.generator.bank_heldout import OVERRIDES
 from voiceguard.generator.bank_train import BANK
 from voiceguard.generator.noise import add_noise
-from voiceguard.policy import IST, PolicyId
+from voiceguard.policy import IST, REGISTERED_LENDERS, PolicyId
 from voiceguard.schema import Call, Label, Turn
 
 P = PolicyId
 SPLITS = ("train", "val", "test")
 
-COMPANIES = ["Suvidha Capital", "NorthBridge Lending", "Kredit Kart Finance", "Sahyog Microfinance"]
+COMPANIES = list(REGISTERED_LENDERS)
 AGENTS = ["Priya", "Ananya", "Riya", "Kavya", "Meera"]
 CUSTOMERS = ["Rahul Sharma", "Sneha Iyer", "Amit Verma", "Fatima Khan", "Rohan Das", "Pooja Nair",
              "Vikram Singh", "Neha Gupta", "Arjun Reddy", "Simran Kaur", "Imran Sheikh", "Lakshmi Rao"]

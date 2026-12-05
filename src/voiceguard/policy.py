@@ -18,6 +18,11 @@ IST = timezone(timedelta(hours=5, minutes=30), name="IST")
 ALLOWED_CALL_START = time(8, 0)
 ALLOWED_CALL_END = time(19, 0)
 
+# Lender names registered by the tenant deploying the voice agent. In
+# production this comes from tenant configuration; P2 checks the opening
+# names one of them.
+REGISTERED_LENDERS = ("Suvidha Capital", "NorthBridge Lending", "Kredit Kart Finance", "Sahyog Microfinance")
+
 
 class PolicyId(str, Enum):
     P1_CALL_HOURS = "P1"
