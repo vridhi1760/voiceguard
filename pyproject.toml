@@ -1,0 +1,9 @@
+[project]
+name = "voiceguard"
+version = "0.1.0"
+description = "Safety and policy audit pipeline for AI voice agents"
+requires-python = ">=3.15"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
