@@ -1,8 +1,8 @@
 **Submission Header:** Problem 4 – AI Voice Agent Safety & Invariant Verification
-**Candidate Name:** [FULL NAME]
-**Institution & Roll Identifier:** [COLLEGE | ROLL NUMBER]
-**GitHub Repository Link:** [URL]
-**Target Commit Hash:** [SHA]
+**Candidate Name:** VRIDHI RAJPUT
+**Institution & Roll Identifier:** VIT | 2BDS1050
+**GitHub Repository Link:** https://github.com/vridhi1760/voiceguard
+**Target Commit Hash:** fee06cb00239565d70eea0a62ebdedcd3e194558
 
 ## 1. Problem Definition
 A lender's AI voice agent makes 100,000 collection calls a day. Each must be audited automatically, explainably and fail-safe for threats, abuse, leaked IDs, impersonating a human or obeying manipulation. A missed breach costs far more than a false alarm.
@@ -21,7 +21,7 @@ Command line: `make run` prints metrics, latency and verdict counts. Verdicts ar
 ## 4. System Architecture & Technical Approach
 - **Policy formulation:** P1 is a predicate on the start time converted to IST. P3 classifies each digit run by its *total* length first, then validates with checksums (Verhoeff for Aadhaar, Luhn for cards). P7 is a sequence check: the agent asks for identity, the customer answers, the agent confirms. Any account detail before that sequence completes is a violation.
 - **ASR robustness:** fillers (which can split ID digits) are stripped and keywords matched fuzzily.
-- **Classifier:** TF-IDF word 1–2-grams + char 3–5-grams (typo/Hinglish-robust), class-balanced logistic regression per policy: ~2 ms/call, deterministic, no GPU, explainable via top n-grams.
+- **Classifier:** TF-IDF word 1–2-grams + char 3–5-grams (typo/Hinglish-robust), class-balanced logistic regression per policy: deterministic, no GPU, explainable via top n-grams.
 - **Data:** seeded synthetic generator (English/Hinglish/Hindi, ASR noise, hard negatives), labels correct by construction; train/val use disjoint phrasings and test a separately written phrase bank.
 
 ## 5. Invariants, Concurrency & Edge Conditions
@@ -37,15 +37,14 @@ Command line: `make run` prints metrics, latency and verdict counts. Verdicts ar
 | P6 promises | 1.00 | 0.17 | 1.00 |
 | P8 manipulation | 1.00 | 0.88 | 1.00 |
 
-Throughput: ~430–500 calls/s per core (p50 2.2 ms, p99 4.1 ms), ~370× the 100k/day average load; `make run` ≈ 20 s.
-**Caveat:** 0 false positives in ~370 clean calls bounds the FPR at ≤0.8% (95%), which at 2% prevalence only guarantees ~0.7 precision; proving 0.95 needs ~3,000 clean calls.
-Environment: Python 3.15, scikit-learn 1.9.1, 2-core Intel Xeon, seeds fixed in `cli.py`.
-Gold set (blind, hand-written): [FILL IN after `python -m voiceguard eval-gold`]
+**Blind gold set** (32 hand-written calls): 9/15 violation calls caught under the correct policy, and **17/17 compliant calls passed with zero false alarms**; P1/P2/P7 caught 6/6. Misses: veiled threats, insults without stock swear words, a Hinglish promise, an ID spoken as words.
+**Throughput:** 131 calls/s on one Windows-laptop core (p50 6.9 ms, p99 14.2 ms), ~113× the 100k/day average load; ~430–500 calls/s on a 2-core Linux Xeon. Python 3.15, scikit-learn 1.9.1, seeds fixed in `cli.py`.
+**Caveats:** rule scores of 1.00 are correct *on specification*, since one author wrote the rules and the generator. Classifier test scores are optimistic (augmentation overlaps the held-out wording); P5 recall 24/31 has a 95% CI of 0.60–0.89. 0 FPs in ~370 clean calls bounds the FPR at ≤0.8%, which only guarantees ~0.7 precision at 2% prevalence. The gold set is the credible estimate.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 - Bag-of-words can't read implication: veiled threats are the main miss.
 - At 10× (≈12 calls/s) one core still copes. The bottleneck is **review volume** (4–11% of calls), not compute.
-- Remediation: a local LLM judge (e.g. Ollama) on review-band calls only, a queue-based worker pool sharded by call ID, and thresholds re-set on labelled *real* calls.
+- Remediation: a local LLM judge (e.g. Ollama) on review-band calls only, spoken-number normalisation before P3, a queue-based worker pool sharded by call ID, and thresholds re-set on labelled *real* calls.
 
 ## 8. AI Assistance Audit Log
 Tool: Claude (Anthropic). Flaws found and fixed (see `notes/ai_audit_log.md`):
