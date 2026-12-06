@@ -16,11 +16,11 @@ data:
 	$(PY) -m voiceguard generate --out data/generated
 
 test:
-	$(PY) -m pytest -q
+	$(PY) -m pytest -q -W ignore
 
-local-run: data test
-	@for s in train val test samples; do $(PY) -m voiceguard stats data/generated/$$s.jsonl; done
-	$(PY) -m voiceguard eval-rules data/generated/test.jsonl
+local-run: test
+	$(PY) -W ignore -m voiceguard run
+	$(PY) -W ignore -m voiceguard eval-gold
 
 clean:
-	rm -rf data/generated .pytest_cache
+	rm -rf data/generated out .pytest_cache

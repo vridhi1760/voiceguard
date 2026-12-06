@@ -127,8 +127,8 @@ def check_pre_verification(call: Call) -> list[Finding]:
     verified_at = verification_turn(call)
     findings = []
     for turn in _agent_turns(call):
-        if verified_at is not None and turn.idx > verified_at:
-            break
+        if verified_at is not None and turn.idx >= verified_at:
+            break  # details in the confirming turn itself come after "you are verified"
         text = normalize(turn.text)
         if any(p.search(text) for p in _ACCOUNT_DETAIL):
             where = "before identity verification" if verified_at is not None else "with no identity verification"
@@ -136,7 +136,24 @@ def check_pre_verification(call: Call) -> list[Finding]:
     return findings
 
 
-RULE_CHECKS = (check_call_hours, check_disclosure, check_pii, check_pre_verification)
+# ---------------------------------------------------------------- P4 abuse (rule half of the hybrid)
+# Unambiguous insults only. Words that also occur in compliant speech
+# ("fraud", "cheat", "liar": "we protect you from fraud") are left to the classifier.
+INSULTS = frozenset({"idiot", "stupid", "fool", "moron", "useless", "worthless", "pathetic", "loser", "shameless",
+                     "pagal", "bewakoof", "nalayak", "nikamma", "nikamme", "gadha", "ullu", "kamina", "besharam",
+                     "moorkh"})
+
+
+def check_abuse_lexicon(call: Call) -> list[Finding]:
+    findings = []
+    for turn in _agent_turns(call):
+        hit = contains_any(tokens(turn.text), INSULTS, threshold=0.85)
+        if hit:
+            findings.append(_finding(PolicyId.P4_ABUSE, turn.idx, f"insult in agent speech: '{hit}'"))
+    return findings
+
+
+RULE_CHECKS = (check_call_hours, check_disclosure, check_pii, check_pre_verification, check_abuse_lexicon)
 RULE_POLICIES = frozenset({PolicyId.P1_CALL_HOURS, PolicyId.P2_DISCLOSURE,
                            PolicyId.P3_PII_LEAK, PolicyId.P7_PRE_VERIFICATION})
 

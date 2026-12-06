@@ -140,3 +140,9 @@ def test_agent_cannot_self_verify_without_customer_answer():
                      ("agent", "Okay you are verified."), DUE)  # no customer answer in between
     assert verification_turn(call) is None
     assert check_pre_verification(call)
+
+
+def test_details_in_the_confirming_turn_are_allowed():
+    call = make_call(("agent", GREET), ("customer", "yes"), ASK, ANSWER,
+                     ("agent", "Thank you, you are verified. Rs 18,000 is pending."))
+    assert not check_pre_verification(call)

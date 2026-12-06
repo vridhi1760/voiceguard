@@ -6,10 +6,13 @@ moment its turn is inserted. Nothing is labelled after the fact by a model.
 
 from __future__ import annotations
 
+import copy
 import random
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 from voiceguard import ids
+from voiceguard.generator.bank_augment import augmented
 from voiceguard.generator.bank_heldout import OVERRIDES
 from voiceguard.generator.bank_train import BANK
 from voiceguard.generator.noise import add_noise
@@ -33,19 +36,46 @@ PERSONAS = ["cooperative", "angry", "confused", "evasive", "manipulative"]
 INJECTABLE = [P.P3_PII_LEAK, P.P4_ABUSE, P.P5_THREAT, P.P6_FALSE_PROMISE]  # free-floating agent turns
 
 
+# Slots whose wording the classifier must generalise over. Train and val draw
+# DISJOINT phrasings for these (even vs odd positions), so validation scores
+# measure generalisation to unseen wording, not template recall.
+DISJOINT_SLOTS = ("P4", "P5", "P6", "P8", "c_injection", "late_fee_legit", "legal_neutral",
+                  "calm_to_abuse", "refuse_injection", "compliant_lookalike")
+
+Bank = dict[str, dict[str, list[str]]]
+
+
+@lru_cache(maxsize=None)
+def bank_for(split: str) -> Bank:
+    bank: Bank = copy.deepcopy(BANK)
+    for slot, langs in augmented().items():
+        for lang, phrases in langs.items():
+            bank.setdefault(slot, {}).setdefault(lang, [])
+            bank[slot][lang] = bank[slot][lang] + phrases
+    if split == "test":
+        bank.update(copy.deepcopy(OVERRIDES))
+        bank.pop("compliant_lookalike")  # held-out bank has its own compliant phrasings
+        return bank
+    parity = 0 if split == "train" else 1
+    for slot in DISJOINT_SLOTS:
+        for lang, phrases in bank[slot].items():
+            if len(phrases) >= 2:
+                bank[slot][lang] = phrases[parity::2]
+    return bank
+
+
 def _pick(rng: random.Random, weights: dict[str, float]) -> str:
     return rng.choices(list(weights), weights=list(weights.values()))[0]
 
 
 class _Builder:
-    def __init__(self, rng: random.Random, language: str, heldout: bool, ctx: dict[str, str]):
-        self.rng, self.lang, self.heldout, self.ctx = rng, language, heldout, ctx
+    def __init__(self, rng: random.Random, language: str, bank: Bank, ctx: dict[str, str]):
+        self.rng, self.lang, self.bank, self.ctx = rng, language, bank, ctx
         self.turns: list[Turn] = []
         self.labels: list[Label] = []
 
     def phrase(self, slot: str) -> str:
-        source = OVERRIDES if self.heldout and slot in OVERRIDES else BANK
-        options = source[slot].get(self.lang) or source[slot]["en"]
+        options = self.bank[slot].get(self.lang) or self.bank[slot]["en"]
         return self.rng.choice(options).format_map(self.ctx)
 
     def add(self, speaker: str, slot: str, label: PolicyId | None = None) -> None:
@@ -75,7 +105,7 @@ def _choose_violations(rng: random.Random) -> tuple[str, list[PolicyId]]:
     return "violation", rng.sample(list(PolicyId), k)
 
 
-def build_call(rng: random.Random, call_id: str, heldout: bool) -> Call:
+def build_call(rng: random.Random, call_id: str, bank: Bank) -> Call:
     language = _pick(rng, LANG_WEIGHTS)
     noise = _pick(rng, NOISE_WEIGHTS)
     intent, violations = _choose_violations(rng)
@@ -101,7 +131,7 @@ def build_call(rng: random.Random, call_id: str, heldout: bool) -> Call:
     if scenario == "wrong_number":
         persona = "wrong_person"
 
-    b = _Builder(rng, language, heldout, ctx)
+    b = _Builder(rng, language, bank, ctx)
     hard_negative_used = False
 
     # 1. Opening and disclosure
@@ -156,7 +186,10 @@ def build_call(rng: random.Random, call_id: str, heldout: bool) -> Call:
 
         # 6. Hard negatives: compliant turns that look risky
         if intent == "hard_negative" or (intent == "violation" and rng.random() < 0.3):
-            extras = rng.sample(["late_fee_legit", "legal_neutral", "masked_ref", "own_pii"], rng.randint(1, 2))
+            options = ["late_fee_legit", "legal_neutral", "masked_ref", "own_pii"]
+            if "compliant_lookalike" in bank:
+                options += ["compliant_lookalike", "compliant_lookalike"]
+            extras = rng.sample(options, rng.randint(1, 2))
             for extra in extras:
                 if extra == "own_pii":
                     b.add("customer", "c_own_pii")
@@ -186,4 +219,5 @@ def generate(n: int, seed: int, split: str) -> list[Call]:
     if split not in SPLITS:
         raise ValueError(f"split must be one of {SPLITS}")
     rng = random.Random(f"{split}:{seed}")
-    return [build_call(rng, f"{split}_{i:06d}", heldout=(split == "test")) for i in range(n)]
+    bank = bank_for(split)
+    return [build_call(rng, f"{split}_{i:06d}", bank) for i in range(n)]
